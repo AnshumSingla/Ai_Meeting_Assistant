@@ -7,6 +7,7 @@ from core.summarizer import summarize, generate_title
 from core.extractor import extract_action_items, extract_key_decisions, extract_questions
 from core.rag_engine import build_rag_chain, ask_question
 from core.meeting_store import new_meeting, save_meeting, list_meetings, meeting_label
+from utils.rich_text import markdown_to_html, markdown_to_inline_html, markdown_to_plain_text
 
 load_dotenv()
 
@@ -144,6 +145,19 @@ h1, h2, h3, h4, h5, h6 {
     line-height: 1.7;
     color: var(--text);
 }
+
+/* ── Formatted model text (cards and chat) ── */
+.rich-text p { margin: 0 0 0.6rem; font-size: inherit; line-height: inherit; }
+.rich-text ul, .rich-text ol { margin: 0 0 0.6rem; padding-left: 1.4rem; }
+.rich-text li { font-size: inherit; line-height: inherit; margin: 0 0 0.25rem; }
+.rich-text li > ul, .rich-text li > ol { margin: 0.25rem 0 0; }
+.rich-text > :last-child { margin-bottom: 0; }
+.rich-text strong { font-weight: 700; color: var(--text); }
+.rich-text h1, .rich-text h2, .rich-text h3,
+.rich-text h4, .rich-text h5, .rich-text h6 { font-size: 1rem; margin: 0.4rem 0; padding: 0; }
+.rich-text table { border-collapse: collapse; margin-bottom: 0.6rem; }
+.rich-text th, .rich-text td { border: 1px solid var(--border); padding: 0.3rem 0.6rem; }
+.rich-text pre { white-space: pre-wrap; }
 
 /* ── Accent Badge ── */
 .badge {
@@ -490,7 +504,7 @@ with st.sidebar:
         selected_id = st.selectbox(
             "Saved meetings",
             list(saved),
-            format_func=lambda meeting_id: meeting_label(saved[meeting_id]),
+            format_func=lambda meeting_id: markdown_to_plain_text(meeting_label(saved[meeting_id])),
             label_visibility="collapsed",
         )
         if st.button("📂  Open", use_container_width=True):
@@ -517,7 +531,7 @@ if st.session_state.result:
     <div class="card">
         <div class="card-title">📌 Session Title</div>
         <div style="font-family:'Syne',sans-serif;font-size:1.4rem;font-weight:700;color:var(--text)">
-            {safe_html(r['title'])}
+            {markdown_to_inline_html(r['title'])}
         </div>
     </div>""", unsafe_allow_html=True)
 
@@ -528,7 +542,7 @@ if st.session_state.result:
         st.markdown(f"""
         <div class="card">
             <div class="card-title">📋 Summary</div>
-            <div class="card-content">{safe_html(r['summary'])}</div>
+            <div class="card-content rich-text">{markdown_to_html(r['summary'])}</div>
         </div>""", unsafe_allow_html=True)
 
     with col2:
@@ -542,21 +556,21 @@ if st.session_state.result:
         st.markdown(f"""
         <div class="card">
             <div class="card-title">✅ Action Items</div>
-            <div class="card-content">{safe_html(r['action_items'])}</div>
+            <div class="card-content rich-text">{markdown_to_html(r['action_items'])}</div>
         </div>""", unsafe_allow_html=True)
 
     with c2:
         st.markdown(f"""
         <div class="card">
             <div class="card-title">🔑 Key Decisions</div>
-            <div class="card-content">{safe_html(r['key_decisions'])}</div>
+            <div class="card-content rich-text">{markdown_to_html(r['key_decisions'])}</div>
         </div>""", unsafe_allow_html=True)
 
     with c3:
         st.markdown(f"""
         <div class="card">
             <div class="card-title">❓ Open Questions</div>
-            <div class="card-content">{safe_html(r['open_questions'])}</div>
+            <div class="card-content rich-text">{markdown_to_html(r['open_questions'])}</div>
         </div>""", unsafe_allow_html=True)
 
     st.markdown("---")
@@ -578,7 +592,7 @@ if st.session_state.result:
                 chat_html += f"""
                 <div class="chat-msg" style="align-items:flex-start">
                     <span class="chat-label bot-label">🤖 Assistant</span>
-                    <div class="chat-bubble bot-bubble">{safe_html(msg['content'])}</div>
+                    <div class="chat-bubble bot-bubble rich-text">{markdown_to_html(msg['content'])}</div>
                 </div>"""
         chat_html += '</div>'
         st.markdown(chat_html, unsafe_allow_html=True)
