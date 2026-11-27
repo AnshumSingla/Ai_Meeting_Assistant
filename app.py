@@ -175,7 +175,7 @@ h1, h2, h3, h4, h5, h6 {
     box-shadow: 0 0 0 2px rgba(124,58,237,0.2) !important;
 }
 
-.stButton > button {
+.stButton > button, .stFormSubmitButton > button {
     background: linear-gradient(135deg, var(--accent), #5b21b6) !important;
     color: white !important;
     border: none !important;
@@ -189,7 +189,7 @@ h1, h2, h3, h4, h5, h6 {
     text-transform: uppercase !important;
 }
 
-.stButton > button:hover {
+.stButton > button:hover, .stFormSubmitButton > button:hover {
     transform: translateY(-1px) !important;
     box-shadow: 0 8px 25px rgba(124,58,237,0.4) !important;
 }
@@ -589,12 +589,13 @@ if st.session_state.result:
             <div style="color:var(--text-muted);font-size:0.85rem">Ask anything about your meeting transcript</div>
         </div>""", unsafe_allow_html=True)
 
-    # Chat input
-    chat_col1, chat_col2 = st.columns([5, 1], gap="small")
-    with chat_col1:
-        user_input = st.text_input("Your question", placeholder="What were the main decisions made?", label_visibility="collapsed")
-    with chat_col2:
-        send_btn = st.button("Send →", use_container_width=True)
+    # Chat input. The form lets Enter send the question, like the Send button.
+    with st.form("chat_form", clear_on_submit=True, border=False):
+        chat_col1, chat_col2 = st.columns([5, 1], gap="small")
+        with chat_col1:
+            user_input = st.text_input("Your question", placeholder="What were the main decisions made?", label_visibility="collapsed")
+        with chat_col2:
+            send_btn = st.form_submit_button("Send →", use_container_width=True)
 
     if send_btn and user_input.strip():
         with st.spinner("Thinking…"):
