@@ -33,7 +33,7 @@ def run_pipeline(source :str, language :str = "english") -> dict:
     finally:
         save_meeting(meeting)
 
-    rag_chain = build_rag_chain(transcript)
+    rag_chain = build_rag_chain(transcript, meeting["summary"])
 
     return {**meeting, "rag_chain": rag_chain}
 
@@ -59,7 +59,7 @@ if __name__ == "__main__":
     # CLI entry point
     saved = choose_saved_meeting()
     if saved:
-        result = {**saved, "rag_chain": build_rag_chain(saved["transcript"])}
+        result = {**saved, "rag_chain": build_rag_chain(saved["transcript"], saved.get("summary", ""))}
     else:
         source = input("Enter YouTube URL or local file path: ").strip()
         language = input("Language (english/hinglish): ").strip() or "english"

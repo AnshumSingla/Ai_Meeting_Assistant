@@ -460,7 +460,7 @@ if run_btn:
 
             update_step("rag", "active")
             update_step("rag", "active", "Preparing the transcript for question answering…")
-            rag_chain = build_rag_chain(transcript)
+            rag_chain = build_rag_chain(transcript, meeting["summary"])
             update_step("rag", "done")
 
             st.session_state.result = {**meeting, "rag_chain": rag_chain}
@@ -497,7 +497,7 @@ with st.sidebar:
             try:
                 with st.spinner("Preparing the saved transcript for questions…"):
                     chosen = saved[selected_id]
-                    rag_chain = build_rag_chain(chosen["transcript"])
+                    rag_chain = build_rag_chain(chosen["transcript"], chosen.get("summary", ""))
                 st.session_state.result = {**chosen, "rag_chain": rag_chain}
                 st.session_state.chat_history = []
                 st.session_state.pipeline_steps = {}
