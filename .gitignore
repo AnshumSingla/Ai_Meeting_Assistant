@@ -11,6 +11,9 @@ env/
 __pycache__/
 *.py[cod]
 
+# Saved meeting transcripts
+meetings/
+
 # Chroma Vector DB
 vector_db/
 

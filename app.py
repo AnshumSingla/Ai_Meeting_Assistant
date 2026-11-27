@@ -6,6 +6,7 @@ from core.transcriber import transcribe_all
 from core.summarizer import summarize, generate_title
 from core.extractor import extract_action_items, extract_key_decisions, extract_questions
 from core.rag_engine import build_rag_chain, ask_question
+from core.meeting_store import new_meeting, save_meeting, list_meetings, meeting_label
 
 load_dotenv()
 
@@ -416,6 +417,7 @@ if run_btn:
             if detail:
                 progress_detail.caption(detail)
 
+        meeting = None
         try:
             progress_placeholder.info("⚙️ Analysis is running. Progress will update here.")
 
@@ -432,39 +434,36 @@ if run_btn:
             transcript = transcribe_all(chunks, language, progress_callback=report_transcription_progress)
             update_step("transcript", "done")
 
+            # Save now so a later failure does not lose the transcript.
+            meeting = new_meeting(source, language, transcript)
+            save_meeting(meeting)
+
             update_step("title", "active")
             update_step("title", "active", "Asking Gemini to create a concise title…")
-            title = generate_title(transcript)
+            meeting["title"] = generate_title(transcript)
             update_step("title", "done")
 
             update_step("summary", "active")
             update_step("summary", "active", "Asking Gemini to summarize the transcript…")
-            summary = summarize(transcript)
+            meeting["summary"] = summarize(transcript)
             update_step("summary", "done")
 
             update_step("extract", "active")
             update_step("extract", "active", "Extracting action items with Gemini…")
-            action_items  = extract_action_items(transcript)
+            meeting["action_items"] = extract_action_items(transcript)
             update_step("extract", "active", "Extracting decisions with Gemini…")
-            decisions     = extract_key_decisions(transcript)
+            meeting["key_decisions"] = extract_key_decisions(transcript)
             update_step("extract", "active", "Extracting open questions with Gemini…")
-            questions     = extract_questions(transcript)
+            meeting["open_questions"] = extract_questions(transcript)
             update_step("extract", "done")
+            save_meeting(meeting)
 
             update_step("rag", "active")
             update_step("rag", "active", "Preparing the transcript for question answering…")
             rag_chain = build_rag_chain(transcript)
             update_step("rag", "done")
 
-            st.session_state.result = {
-                "title": title,
-                "transcript": transcript,
-                "summary": summary,
-                "action_items": action_items,
-                "key_decisions": decisions,
-                "open_questions": questions,
-                "rag_chain": rag_chain,
-            }
+            st.session_state.result = {**meeting, "rag_chain": rag_chain}
             st.session_state.pipeline_done = True
             progress_bar.progress(1.0, text="Analysis complete")
             progress_detail.empty()
@@ -477,6 +476,37 @@ if run_btn:
             progress_bar.empty()
             progress_detail.empty()
             progress_placeholder.error(f"❌ Error: {e}")
+            if meeting:
+                save_meeting(meeting)
+                st.info("The transcript was saved. Open it under Saved meetings in the sidebar to ask questions.")
+
+# ── Saved Meetings ──────────────────────────────────────────────────────────────
+# Rendered after the pipeline so a meeting analysed just now is already listed.
+with st.sidebar:
+    st.markdown("---")
+    st.markdown('<span class="badge badge-cyan">Saved meetings</span>', unsafe_allow_html=True)
+    saved = {m["id"]: m for m in list_meetings()}
+    if saved:
+        selected_id = st.selectbox(
+            "Saved meetings",
+            list(saved),
+            format_func=lambda meeting_id: meeting_label(saved[meeting_id]),
+            label_visibility="collapsed",
+        )
+        if st.button("📂  Open", use_container_width=True):
+            try:
+                with st.spinner("Preparing the saved transcript for questions…"):
+                    chosen = saved[selected_id]
+                    rag_chain = build_rag_chain(chosen["transcript"])
+                st.session_state.result = {**chosen, "rag_chain": rag_chain}
+                st.session_state.chat_history = []
+                st.session_state.pipeline_steps = {}
+                st.session_state.pipeline_done = True
+                st.rerun()
+            except Exception as e:
+                st.error(f"❌ Could not open the meeting: {e}")
+    else:
+        st.caption("Analysed meetings will appear here.")
 
 # ── Results ──────────────────────────────────────────────────────────────────────
 if st.session_state.result:

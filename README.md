@@ -32,6 +32,10 @@ Open the local address printed by Streamlit (normally `http://localhost:8501`). 
 
 For a terminal workflow, run `python main.py` and enter a YouTube URL or local file path when prompted.
 
+### Saved meetings
+
+Each transcript is saved as a JSON file in the `meetings/` folder as soon as transcription finishes, and the title, summary and extracted items are added as they are generated. To ask questions about an older video, pick it under **Saved meetings** in the sidebar and press **Open** (or choose its number when `python main.py` starts). Reopening skips download and transcription; answering questions still uses Gemini. Delete a file to remove that meeting. The folder is ignored by Git. Chat history is not saved.
+
 ## Project layout
 
 ```text
@@ -51,5 +55,6 @@ Generated audio files and the downloaded Whisper model are local runtime data. T
 
 - **FFmpeg not found:** install FFmpeg and restart the terminal/IDE so its `bin` folder is on `PATH`. Set `FFMPEG_PATH` in `.env` to the FFmpeg executable or installation directory if automatic discovery fails.
 - **Gemini/Sarvam authentication:** check the matching key in `.env`; Gemini is needed for analysis/chat, while Sarvam is only needed for Hinglish transcription.
+- **Gemini 503 UNAVAILABLE or 429 RESOURCE_EXHAUSTED:** the model is overloaded, or you have hit a rate or quota limit. The app retries `GEMINI_MODEL`, then switches to `GEMINI_FALLBACK_MODEL` (default `gemini-3.5-flash-lite`) for that request. If both fail, the error shown is from the main model; wait for the overload to pass or the quota to reset.
 - **Whisper is slow:** the first run downloads the model. Set `WHISPER_MODEL=tiny` in `.env` for faster, less accurate local transcription, or `small` for the default.
 - **YouTube download fails:** confirm the URL is accessible and update the yt-dlp package with `pip install --upgrade yt-dlp`.

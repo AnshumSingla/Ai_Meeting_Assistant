@@ -4,6 +4,7 @@ from core.transcriber import transcribe_all
 from core.summarizer import summarize, generate_title
 from core.extractor import extract_action_items, extract_key_decisions, extract_questions
 from core.rag_engine import build_rag_chain, ask_question
+from core.meeting_store import new_meeting, save_meeting, list_meetings, meeting_label
 
 
 load_dotenv()
@@ -16,32 +17,53 @@ def run_pipeline(source :str, language :str = "english") -> dict:
     transcript = transcribe_all(chunks,language)
     print(f"raw transcription (first 300 characters ) {transcript[:300]}")
 
-    title = generate_title(transcript)
+    # Save now so a later failure does not lose the transcript.
+    meeting = new_meeting(source, language, transcript)
+    save_meeting(meeting)
 
-    summary = summarize(transcript)
+    try:
+        meeting["title"] = generate_title(transcript)
 
-    action_item = extract_action_items(transcript)
+        meeting["summary"] = summarize(transcript)
 
-    decisions = extract_key_decisions(transcript)
-    questions = extract_questions(transcript)
+        meeting["action_items"] = extract_action_items(transcript)
+
+        meeting["key_decisions"] = extract_key_decisions(transcript)
+        meeting["open_questions"] = extract_questions(transcript)
+    finally:
+        save_meeting(meeting)
 
     rag_chain = build_rag_chain(transcript)
 
-    return {
-        "title": title,
-        "transcript": transcript,
-        "summary": summary,
-        "action_items": action_item,
-        "key_decisions": decisions,
-        "open_questions": questions,
-        "rag_chain": rag_chain,
-    }
+    return {**meeting, "rag_chain": rag_chain}
+
+def choose_saved_meeting():
+    """Return a saved meeting picked by the user, or None to analyse a new one."""
+    meetings = list_meetings()
+    if not meetings:
+        return None
+
+    print("Saved meetings:")
+    for number, meeting in enumerate(meetings, start=1):
+        print(f"  {number}. {meeting_label(meeting)}")
+
+    while True:
+        choice = input("Enter a number to reopen one, or press Enter for a new video: ").strip()
+        if not choice:
+            return None
+        if choice.isdecimal() and 1 <= int(choice) <= len(meetings):
+            return meetings[int(choice) - 1]
+        print("Invalid choice.")
 
 if __name__ == "__main__":
     # CLI entry point
-    source = input("Enter YouTube URL or local file path: ").strip()
-    language = input("Language (english/hinglish): ").strip() or "english"
-    result = run_pipeline(source, language)
+    saved = choose_saved_meeting()
+    if saved:
+        result = {**saved, "rag_chain": build_rag_chain(saved["transcript"])}
+    else:
+        source = input("Enter YouTube URL or local file path: ").strip()
+        language = input("Language (english/hinglish): ").strip() or "english"
+        result = run_pipeline(source, language)
 
     print("\n" + "=" * 60)
     print(f"📌 Title: {result['title']}")
