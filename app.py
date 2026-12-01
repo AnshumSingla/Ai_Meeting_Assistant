@@ -6,7 +6,7 @@ from core.transcriber import transcribe_all
 from core.summarizer import summarize, generate_title
 from core.extractor import extract_action_items, extract_key_decisions, extract_questions
 from core.rag_engine import build_rag_chain, ask_question
-from core.meeting_store import new_meeting, save_meeting, list_meetings, meeting_label
+from core.meeting_store import NOT_GENERATED, new_meeting, save_meeting, list_meetings, meeting_label
 from utils.rich_text import markdown_to_html, markdown_to_inline_html, markdown_to_plain_text
 
 load_dotenv()
@@ -233,13 +233,13 @@ h1, h2, h3, h4, h5, h6 {
     flex-shrink: 0;
 }
 
-.dot-active   { background: var(--accent-glow); box-shadow: 0 0 8px var(--accent-glow); animation: pulse 1.5s infinite; }
-.dot-done     { background: var(--success); }
+.dot-active   { background: var(--success); box-shadow: 0 0 8px var(--success); animation: blink 1s ease-in-out infinite; }
+.dot-done     { background: var(--success); box-shadow: 0 0 6px var(--success); }
 .dot-pending  { background: var(--border); }
 
-@keyframes pulse {
+@keyframes blink {
     0%, 100% { opacity: 1; }
-    50%       { opacity: 0.4; }
+    50%       { opacity: 0.15; }
 }
 
 /* ── Chat ── */
@@ -336,13 +336,43 @@ def step_status(steps: dict, key: str) -> str:
     if s == "done":    return "dot-done"
     return "dot-pending"
 
-def render_step_bar(label: str, key: str, icon: str):
-    css = step_status(st.session_state.pipeline_steps, key)
-    st.markdown(f"""
-    <div class="status-bar">
-        <div class="status-dot {css}"></div>
-        <span>{icon} {label}</span>
-    </div>""", unsafe_allow_html=True)
+PIPELINE_STEPS = [
+    ("audio",      "🔊", "Audio Processing"),
+    ("transcript", "📝", "Transcription"),
+    ("title",      "🏷️", "Title Generation"),
+    ("summary",    "📋", "Summarisation"),
+    ("extract",    "🔍", "Extraction"),
+    ("rag",        "🧠", "RAG Engine"),
+]
+
+def render_pipeline_status(placeholder):
+    """Draw the status panel, replacing whatever the placeholder showed before."""
+    steps = st.session_state.pipeline_steps
+    if not steps:
+        placeholder.empty()
+        return
+    bars = "".join(
+        f'<div class="status-bar"><div class="status-dot {step_status(steps, key)}"></div>'
+        f'<span>{icon} {label}</span></div>'
+        for key, icon, label in PIPELINE_STEPS
+    )
+    placeholder.markdown(
+        f'<div><hr><span class="badge badge-green">Pipeline Status</span>{bars}</div>',
+        unsafe_allow_html=True,
+    )
+
+def saved_meeting_steps(meeting: dict) -> dict:
+    """Mark the steps a saved meeting completed. Its search index is built on opening."""
+    extracted = ("action_items", "key_decisions", "open_questions")
+    finished = {
+        "audio": True,
+        "transcript": True,
+        "title": not meeting["title"].startswith("Untitled:"),
+        "summary": meeting.get("summary") != NOT_GENERATED,
+        "extract": all(meeting.get(key) != NOT_GENERATED for key in extracted),
+        "rag": True,
+    }
+    return {key: "done" for key, is_done in finished.items() if is_done}
 
 def safe_html(value: str) -> str:
     """Escape user and model text before placing it in custom HTML."""
@@ -374,18 +404,13 @@ with st.sidebar:
 
     run_btn = st.button("⚡  Analyse", use_container_width=True)
 
-    if st.session_state.pipeline_done:
-        st.markdown("---")
-        st.markdown('<span class="badge badge-green">Pipeline Status</span>', unsafe_allow_html=True)
-        for step, icon, label in [
-            ("audio",      "🔊", "Audio Processing"),
-            ("transcript", "📝", "Transcription"),
-            ("title",      "🏷️", "Title Generation"),
-            ("summary",    "📋", "Summarisation"),
-            ("extract",    "🔍", "Extraction"),
-            ("rag",        "🧠", "RAG Engine"),
-        ]:
-            render_step_bar(label, step, icon)
+    # No step can still be running when a new script run starts, so an
+    # interrupted analysis must not leave a light blinking.
+    st.session_state.pipeline_steps = {
+        key: state for key, state in st.session_state.pipeline_steps.items() if state != "active"
+    }
+    status_placeholder = st.empty()
+    render_pipeline_status(status_placeholder)
 
 # ─── Main Area ──────────────────────────────────────────────────────────────────
 st.markdown('<div class="hero-title">AI Video Assistant</div>', unsafe_allow_html=True)
@@ -401,6 +426,7 @@ if run_btn:
         st.session_state.result = None
         st.session_state.chat_history = []
         st.session_state.pipeline_steps = {}
+        render_pipeline_status(status_placeholder)
 
         progress_placeholder = st.empty()
         progress_bar = st.progress(0, text="Starting analysis…")
@@ -424,6 +450,7 @@ if run_btn:
 
         def update_step(key, state, detail=None):
             st.session_state.pipeline_steps[key] = state
+            render_pipeline_status(status_placeholder)
             value = progress_values.get(key, 0)
             if state == "done":
                 value = min(value + 0.08, 1.0)
@@ -487,6 +514,7 @@ if run_btn:
             for k in ["audio","transcript","title","summary","extract","rag"]:
                 if st.session_state.pipeline_steps.get(k) == "active":
                     st.session_state.pipeline_steps[k] = "pending"
+            render_pipeline_status(status_placeholder)
             progress_bar.empty()
             progress_detail.empty()
             progress_placeholder.error(f"❌ Error: {e}")
@@ -514,7 +542,7 @@ with st.sidebar:
                     rag_chain = build_rag_chain(chosen["transcript"], chosen.get("summary", ""))
                 st.session_state.result = {**chosen, "rag_chain": rag_chain}
                 st.session_state.chat_history = []
-                st.session_state.pipeline_steps = {}
+                st.session_state.pipeline_steps = saved_meeting_steps(chosen)
                 st.session_state.pipeline_done = True
                 st.rerun()
             except Exception as e:
