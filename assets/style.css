@@ -1,0 +1,322 @@
+/* Layout and custom components. Base colours are in .streamlit/config.toml;
+   assets/light.css overrides the colours below when light mode is on. */
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Space+Grotesk:wght@400;500;700&display=swap');
+
+:root {
+    --bg: #000;
+    --grid: rgba(0, 200, 255, 0.055);
+    --horizon: rgba(0, 200, 255, 0.20);
+    --neon-border: rgba(0, 200, 255, 0.45);
+    --dot-off: #1d3246;
+    --surface: rgba(7, 16, 26, 0.86);
+    --surface-2: #0b1825;
+    --border: #143550;
+    --text: #e8f6ff;
+    --muted: #8fabc4;
+    --neon: #00c8ff;
+    --neon-soft: rgba(0, 200, 255, 0.14);
+    --neon-glow: rgba(0, 200, 255, 0.42);
+    --on-neon: #00131d;
+    --success: #2dfc9a;
+    --display: 'Orbitron', 'Space Grotesk', sans-serif;
+    --body: 'Space Grotesk', 'Source Sans Pro', sans-serif;
+}
+
+/* ── Backdrop: black with a blue horizon glow and a faint grid ── */
+[data-testid="stApp"] {
+    background-color: var(--bg);
+    background-image:
+        radial-gradient(ellipse 75% 45% at 55% -8%, var(--horizon), transparent 70%),
+        linear-gradient(var(--grid) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 100% 100%, 48px 48px, 48px 48px;
+}
+
+[data-testid="stApp"],
+[data-testid="stApp"] p,
+[data-testid="stApp"] li,
+[data-testid="stApp"] label,
+[data-testid="stApp"] input { font-family: var(--body); }
+
+[data-testid="stHeader"] { background: transparent; }
+
+[data-testid="stMainBlockContainer"] {
+    max-width: 1280px;
+    padding-top: 3.5rem;
+    padding-bottom: 3rem;
+}
+
+[data-testid="stSidebar"] { border-right: 1px solid var(--border); }
+
+/* ── Buttons and inputs ── */
+[data-testid="stBaseButton-primary"],
+[data-testid="stBaseButton-primaryFormSubmit"] {
+    background: var(--neon);
+    border: 1px solid var(--neon);
+    box-shadow: 0 0 18px var(--neon-glow);
+    transition: box-shadow 0.2s, filter 0.2s;
+}
+
+[data-testid="stBaseButton-primary"] p,
+[data-testid="stBaseButton-primaryFormSubmit"] p { color: var(--on-neon); font-weight: 700; }
+
+[data-testid="stBaseButton-primary"]:hover,
+[data-testid="stBaseButton-primaryFormSubmit"]:hover {
+    background: var(--neon);
+    border-color: var(--neon);
+    box-shadow: 0 0 30px var(--neon);
+    filter: brightness(1.08);
+}
+
+[data-testid="stBaseButton-secondary"] {
+    background: transparent;
+    border: 1px solid var(--border);
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+[data-testid="stBaseButton-secondary"]:hover {
+    border-color: var(--neon);
+    box-shadow: 0 0 14px var(--neon-soft);
+}
+
+[data-testid="stTextInputRootElement"]:focus-within { box-shadow: 0 0 16px var(--neon-glow); }
+
+/* ── Sidebar ── */
+.brand {
+    font-family: var(--display);
+    font-size: 0.95rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: var(--text);
+    text-shadow: 0 0 12px var(--neon-glow);
+}
+.brand span { color: var(--neon); }
+.brand-sub { font-size: 0.8rem; color: var(--muted); margin-top: 0.3rem; }
+
+.section-label {
+    font-family: var(--display);
+    font-size: 0.66rem;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--neon);
+    border-top: 1px solid var(--border);
+    margin-top: 0.5rem;
+    padding-top: 1rem;
+}
+
+/* ── Pipeline status ── */
+.status-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.3rem 0.1rem;
+    font-size: 0.85rem;
+    color: var(--text);
+}
+
+.status-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.dot-active  { background: var(--success); box-shadow: 0 0 10px 2px var(--success); animation: blink 1s ease-in-out infinite; }
+.dot-done    { background: var(--success); box-shadow: 0 0 6px var(--success); }
+.dot-pending { background: var(--dot-off); }
+
+@keyframes blink {
+    0%, 100% { opacity: 1; }
+    50%      { opacity: 0.15; }
+}
+
+/* ── Main page ── */
+.hero { text-align: center; padding: 2.5rem 0 1.25rem; }
+
+.hero-title {
+    font-family: var(--display);
+    font-size: clamp(1.9rem, 4.2vw, 3.4rem);
+    font-weight: 800;
+    line-height: 1.2;
+    margin: 0.8rem 0 0.7rem;
+    color: var(--text);
+    text-shadow: 0 0 28px var(--neon-glow);
+    text-wrap: balance;
+}
+.hero-title span { color: var(--neon); }
+
+.hero-sub { color: var(--muted); font-size: 1.02rem; max-width: 680px; margin: 0 auto; text-wrap: balance; }
+
+/* The box that holds the link or file, language and Analyse button */
+.st-key-console {
+    background: var(--surface);
+    border: 1px solid var(--neon-border);
+    border-radius: 16px;
+    padding: 1.4rem 1.5rem 1.5rem;
+    box-shadow: 0 0 45px var(--neon-soft), inset 0 0 40px rgba(0, 200, 255, 0.05);
+}
+
+.group-title {
+    font-family: var(--display);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 2rem 0 0.25rem;
+}
+
+[class*="st-key-card_"] {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1rem;
+    height: 100%;
+    transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
+}
+
+[class*="st-key-card_"]:hover {
+    border-color: var(--neon);
+    box-shadow: 0 0 24px var(--neon-soft);
+    transform: translateY(-2px);
+}
+
+.recent-title {
+    font-weight: 700;
+    font-size: 0.95rem;
+    line-height: 1.4;
+    height: 2.8em;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+}
+.recent-meta { font-size: 0.78rem; color: var(--muted); margin-top: 0.35rem; }
+
+.features { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 2rem; }
+.feature { flex: 1 1 220px; border-left: 2px solid var(--neon); padding: 0.25rem 0 0.25rem 0.9rem; }
+.feature-name { font-weight: 700; font-size: 0.92rem; }
+.feature-text { color: var(--muted); font-size: 0.84rem; margin-top: 0.2rem; line-height: 1.55; }
+
+/* ── Results ── */
+.page-title { font-family: var(--display); font-size: 1.4rem; font-weight: 600; line-height: 1.45; color: var(--text); }
+.page-meta  { font-size: 0.82rem; color: var(--muted); margin: 0.35rem 0 0.75rem; overflow-wrap: anywhere; }
+.page-meta a { color: var(--neon); }
+.panel-title {
+    font-family: var(--display);
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--neon);
+}
+
+.card {
+    position: relative;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.15rem 1.3rem;
+    margin-bottom: 1rem;
+}
+
+/* thin light along the top edge */
+.card::before {
+    content: '';
+    position: absolute;
+    top: -1px;
+    left: 1.3rem;
+    width: 64px;
+    height: 2px;
+    background: var(--neon);
+    box-shadow: 0 0 10px var(--neon);
+}
+
+.card-title { font-weight: 700; font-size: 0.98rem; color: var(--text); margin-bottom: 0.6rem; }
+.card-content { font-size: 0.92rem; line-height: 1.65; color: var(--text); }
+
+.transcript-box {
+    font-size: 0.88rem;
+    line-height: 1.75;
+    max-height: 340px;
+    overflow-y: auto;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+}
+
+/* ── Formatted model text (cards and chat) ── */
+.rich-text p { margin: 0 0 0.6rem; font-size: inherit; line-height: inherit; }
+.rich-text ul, .rich-text ol { margin: 0 0 0.6rem; padding-left: 1.4rem; }
+.rich-text li { font-size: inherit; line-height: inherit; margin: 0 0 0.25rem; }
+.rich-text li::marker { color: var(--neon); }
+.rich-text li > ul, .rich-text li > ol { margin: 0.25rem 0 0; }
+.rich-text > :last-child { margin-bottom: 0; }
+.rich-text strong { font-weight: 700; }
+.rich-text h1, .rich-text h2, .rich-text h3,
+.rich-text h4, .rich-text h5, .rich-text h6 { font-size: 1rem; margin: 0.4rem 0; padding: 0; }
+.rich-text table { border-collapse: collapse; margin-bottom: 0.6rem; }
+.rich-text th, .rich-text td { border: 1px solid var(--border); padding: 0.3rem 0.6rem; }
+.rich-text pre { white-space: pre-wrap; }
+
+/* ── Chat panel: stays in view while the notes scroll ── */
+[data-testid="stColumn"]:has(.st-key-chat_panel) {
+    position: sticky;
+    top: 3.75rem;
+    align-self: flex-start;
+}
+
+.st-key-chat_panel {
+    background: var(--surface);
+    border: 1px solid var(--neon-border);
+    border-radius: 14px;
+    padding: 1rem;
+    box-shadow: 0 0 30px var(--neon-soft);
+}
+
+/* column-reverse keeps the newest message in view */
+.chat-log {
+    display: flex;
+    flex-direction: column-reverse;
+    height: calc(100vh - 19rem);
+    min-height: 220px;
+    overflow-y: auto;
+}
+
+.chat-messages { display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: auto; }
+.chat-empty { margin: auto; text-align: center; font-size: 0.88rem; color: var(--muted); padding: 1rem; }
+
+.chat-bubble {
+    max-width: 92%;
+    padding: 0.55rem 0.85rem;
+    border-radius: 12px;
+    font-size: 0.9rem;
+    line-height: 1.6;
+    color: var(--text);
+    overflow-wrap: anywhere;
+}
+
+.user-bubble { align-self: flex-end; background: var(--neon-soft); border: 1px solid var(--neon-border); }
+.bot-bubble  { align-self: flex-start; background: var(--surface-2); border: 1px solid var(--border); }
+
+/* Give Send a fixed width so its label is never cut off. */
+@media (min-width: 641px) {
+    .st-key-chat_panel [data-testid="stForm"] [data-testid="stColumn"]:first-child { flex: 1 1 0; min-width: 0; }
+    .st-key-chat_panel [data-testid="stForm"] [data-testid="stColumn"]:last-child  { flex: 0 0 5.5rem; min-width: 5.5rem; }
+}
+
+/* The "Press Enter" hint overlaps the question in a narrow panel. */
+.st-key-chat_panel [data-testid="InputInstructions"] { display: none; }
+
+/* Columns stack on small screens, so the chat scrolls with the page. */
+@media (max-width: 640px) {
+    [data-testid="stColumn"]:has(.st-key-chat_panel) { position: static; }
+    .chat-log { height: 360px; }
+    .recent-title { height: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dot-active { animation: none; outline: 2px solid var(--success); outline-offset: 2px; }
+    [class*="st-key-card_"] { transition: none; }
+    [class*="st-key-card_"]:hover { transform: none; }
+}

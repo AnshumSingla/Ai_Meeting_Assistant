@@ -1,6 +1,10 @@
-import streamlit as st
+import os
 from html import escape
+from pathlib import Path
+
+import streamlit as st
 from dotenv import load_dotenv
+
 from utils.audio_processor import process_input
 from core.transcriber import transcribe_all
 from core.summarizer import summarize, generate_title
@@ -13,317 +17,41 @@ load_dotenv()
 
 # ─── Page Config ────────────────────────────────────────────────────────────────
 st.set_page_config(
-    page_title="AI Video Assistant",
+    page_title="Clip Check - Video Assistant",
     page_icon="🎬",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="auto",  # open on desktop, closed on phones
 )
 
-# ─── Custom CSS ─────────────────────────────────────────────────────────────────
-st.markdown("""
-<style>
-@import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;500&display=swap');
+# The choice is kept in the page address, so it survives a browser refresh.
+if "light_mode" not in st.session_state:
+    st.session_state.light_mode = st.query_params.get("theme") == "light"
 
-/* ── Root Variables ── */
-:root {
-    --bg: #0a0a0f;
-    --surface: #111118;
-    --surface-2: #1a1a25;
-    --border: #2a2a3a;
-    --accent: #7c3aed;
-    --accent-glow: #9f67ff;
-    --accent-2: #06b6d4;
-    --text: #e8e8f0;
-    --text-muted: #7070a0;
-    --success: #10b981;
-    --warning: #f59e0b;
-    --danger: #ef4444;
-}
+ASSETS = Path(__file__).resolve().parent / "assets"
+STYLE = (ASSETS / "style.css").read_text(encoding="utf-8")
+if st.session_state.light_mode:
+    STYLE += (ASSETS / "light.css").read_text(encoding="utf-8")
+st.html(f"<style>{STYLE}</style>")
 
-/* ── Global Reset ── */
-html, body, [class*="css"] {
-    font-family: 'JetBrains Mono', monospace;
-    background-color: var(--bg) !important;
-    color: var(--text) !important;
-}
+LANGUAGES = {"english": "English", "hinglish": "Hinglish (Hindi + English)"}
 
-.stApp {
-    background: var(--bg) !important;
-}
+# Changing the theme reruns the page, which would cancel work in progress, so the
+# toggle is switched off while an analysis or a chat answer is running.
+LOCK_THEME_TOGGLE = "<style>.st-key-light_mode { pointer-events: none; opacity: 0.4; }</style>"
 
-/* Animated grid background */
-.stApp::before {
-    content: '';
-    position: fixed;
-    top: 0; left: 0;
-    width: 100%; height: 100%;
-    background-image:
-        linear-gradient(rgba(124, 58, 237, 0.03) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(124, 58, 237, 0.03) 1px, transparent 1px);
-    background-size: 40px 40px;
-    pointer-events: none;
-    z-index: 0;
-}
-
-/* ── Sidebar ── */
-[data-testid="stSidebar"] {
-    background: var(--surface) !important;
-    border-right: 1px solid var(--border) !important;
-}
-
-[data-testid="stSidebar"] * {
-    color: var(--text) !important;
-}
-
-/* ── Headings ── */
-h1, h2, h3, h4, h5, h6 {
-    font-family: 'Syne', sans-serif !important;
-    color: var(--text) !important;
-}
-
-/* ── Hero Title ── */
-.hero-title {
-    font-family: 'Syne', sans-serif;
-    font-size: clamp(2rem, 5vw, 3.5rem);
-    font-weight: 800;
-    line-height: 1.1;
-    margin: 0;
-    background: linear-gradient(135deg, #ffffff 0%, var(--accent-glow) 50%, var(--accent-2) 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-}
-
-.hero-sub {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 0.8rem;
-    color: var(--text-muted);
-    letter-spacing: 0.2em;
-    text-transform: uppercase;
-    margin-top: 0.5rem;
-}
-
-/* ── Cards ── */
-.card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 1.5rem;
-    margin-bottom: 1rem;
-    position: relative;
-    overflow: hidden;
-    transition: border-color 0.2s;
-}
-
-.card:hover {
-    border-color: var(--accent);
-}
-
-.card::before {
-    content: '';
-    position: absolute;
-    top: 0; left: 0;
-    width: 3px; height: 100%;
-    background: linear-gradient(180deg, var(--accent), var(--accent-2));
-}
-
-.card-title {
-    font-family: 'Syne', sans-serif;
-    font-size: 0.7rem;
-    font-weight: 700;
-    letter-spacing: 0.15em;
-    text-transform: uppercase;
-    color: var(--text-muted);
-    margin-bottom: 0.75rem;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-}
-
-.card-content {
-    font-size: 0.875rem;
-    line-height: 1.7;
-    color: var(--text);
-}
-
-/* ── Formatted model text (cards and chat) ── */
-.rich-text p { margin: 0 0 0.6rem; font-size: inherit; line-height: inherit; }
-.rich-text ul, .rich-text ol { margin: 0 0 0.6rem; padding-left: 1.4rem; }
-.rich-text li { font-size: inherit; line-height: inherit; margin: 0 0 0.25rem; }
-.rich-text li > ul, .rich-text li > ol { margin: 0.25rem 0 0; }
-.rich-text > :last-child { margin-bottom: 0; }
-.rich-text strong { font-weight: 700; color: var(--text); }
-.rich-text h1, .rich-text h2, .rich-text h3,
-.rich-text h4, .rich-text h5, .rich-text h6 { font-size: 1rem; margin: 0.4rem 0; padding: 0; }
-.rich-text table { border-collapse: collapse; margin-bottom: 0.6rem; }
-.rich-text th, .rich-text td { border: 1px solid var(--border); padding: 0.3rem 0.6rem; }
-.rich-text pre { white-space: pre-wrap; }
-
-/* ── Accent Badge ── */
-.badge {
-    display: inline-block;
-    padding: 0.2rem 0.6rem;
-    border-radius: 4px;
-    font-size: 0.65rem;
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-}
-
-.badge-purple { background: rgba(124,58,237,0.2); color: var(--accent-glow); border: 1px solid rgba(124,58,237,0.3); }
-.badge-cyan   { background: rgba(6,182,212,0.15); color: var(--accent-2);    border: 1px solid rgba(6,182,212,0.3); }
-.badge-green  { background: rgba(16,185,129,0.15); color: var(--success);    border: 1px solid rgba(16,185,129,0.3); }
-
-/* ── Input & Buttons ── */
-.stTextInput > div > div > input,
-.stSelectbox > div > div {
-    background: var(--surface-2) !important;
-    border: 1px solid var(--border) !important;
-    border-radius: 8px !important;
-    color: var(--text) !important;
-    font-family: 'JetBrains Mono', monospace !important;
-}
-
-.stTextInput > div > div > input:focus {
-    border-color: var(--accent) !important;
-    box-shadow: 0 0 0 2px rgba(124,58,237,0.2) !important;
-}
-
-.stButton > button, .stFormSubmitButton > button {
-    background: linear-gradient(135deg, var(--accent), #5b21b6) !important;
-    color: white !important;
-    border: none !important;
-    border-radius: 8px !important;
-    font-family: 'Syne', sans-serif !important;
-    font-weight: 700 !important;
-    font-size: 0.875rem !important;
-    letter-spacing: 0.05em !important;
-    padding: 0.6rem 1.5rem !important;
-    transition: all 0.2s !important;
-    text-transform: uppercase !important;
-}
-
-.stButton > button:hover, .stFormSubmitButton > button:hover {
-    transform: translateY(-1px) !important;
-    box-shadow: 0 8px 25px rgba(124,58,237,0.4) !important;
-}
-
-/* Secondary button */
-.stButton > button[kind="secondary"] {
-    background: var(--surface-2) !important;
-    border: 1px solid var(--border) !important;
-}
-
-/* ── Progress / Status ── */
-.status-bar {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 0.75rem 1rem;
-    background: var(--surface-2);
-    border-radius: 8px;
-    margin: 0.4rem 0;
-    border: 1px solid var(--border);
-    font-size: 0.8rem;
-}
-
-.status-dot {
-    width: 8px; height: 8px;
-    border-radius: 50%;
-    flex-shrink: 0;
-}
-
-.dot-active   { background: var(--success); box-shadow: 0 0 8px var(--success); animation: blink 1s ease-in-out infinite; }
-.dot-done     { background: var(--success); box-shadow: 0 0 6px var(--success); }
-.dot-pending  { background: var(--border); }
-
-@keyframes blink {
-    0%, 100% { opacity: 1; }
-    50%       { opacity: 0.15; }
-}
-
-/* ── Chat ── */
-.chat-container {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 1.25rem;
-    max-height: 420px;
-    overflow-y: auto;
-    margin-bottom: 1rem;
-}
-
-.chat-msg {
-    margin-bottom: 1rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.2rem;
-}
-
-.chat-label {
-    font-size: 0.65rem;
-    font-weight: 700;
-    letter-spacing: 0.15em;
-    text-transform: uppercase;
-}
-
-.chat-bubble {
-    display: inline-block;
-    padding: 0.6rem 1rem;
-    border-radius: 10px;
-    font-size: 0.85rem;
-    line-height: 1.6;
-    max-width: 90%;
-}
-
-.user-label  { color: var(--accent-glow); }
-.bot-label   { color: var(--accent-2); }
-
-.user-bubble { background: rgba(124,58,237,0.15); border: 1px solid rgba(124,58,237,0.25); align-self: flex-end; }
-.bot-bubble  { background: rgba(6,182,212,0.1);  border: 1px solid rgba(6,182,212,0.2);   align-self: flex-start; }
-
-/* ── Divider ── */
-hr {
-    border: none !important;
-    border-top: 1px solid var(--border) !important;
-    margin: 1.5rem 0 !important;
-}
-
-/* ── Transcript box ── */
-.transcript-box {
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 1.25rem;
-    font-size: 0.82rem;
-    line-height: 1.8;
-    max-height: 300px;
-    overflow-y: auto;
-    color: var(--text-muted);
-    white-space: pre-wrap;
-    word-break: break-word;
-}
-
-/* ── Stale Streamlit elements ── */
-.stProgress > div > div > div { background: var(--accent) !important; }
-.stSpinner > div { border-top-color: var(--accent) !important; }
-[data-testid="stMarkdownContainer"] p { color: var(--text) !important; }
-label { color: var(--text-muted) !important; font-size: 0.8rem !important; }
-
-/* scrollbar */
-::-webkit-scrollbar { width: 5px; height: 5px; }
-::-webkit-scrollbar-track { background: var(--bg); }
-::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: var(--accent); }
-</style>
-""", unsafe_allow_html=True)
+PIPELINE_STEPS = [
+    ("audio",      "Audio processing"),
+    ("transcript", "Transcription"),
+    ("title",      "Title"),
+    ("summary",    "Summary"),
+    ("extract",    "Action items and decisions"),
+    ("rag",        "Chat preparation"),
+]
 
 # ─── Session State Init ──────────────────────────────────────────────────────────
 for key, default in {
     "result": None,
     "chat_history": [],
-    "processing": False,
-    "pipeline_done": False,
     "pipeline_steps": {},
 }.items():
     if key not in st.session_state:
@@ -336,15 +64,6 @@ def step_status(steps: dict, key: str) -> str:
     if s == "done":    return "dot-done"
     return "dot-pending"
 
-PIPELINE_STEPS = [
-    ("audio",      "🔊", "Audio Processing"),
-    ("transcript", "📝", "Transcription"),
-    ("title",      "🏷️", "Title Generation"),
-    ("summary",    "📋", "Summarisation"),
-    ("extract",    "🔍", "Extraction"),
-    ("rag",        "🧠", "RAG Engine"),
-]
-
 def render_pipeline_status(placeholder):
     """Draw the status panel, replacing whatever the placeholder showed before."""
     steps = st.session_state.pipeline_steps
@@ -353,11 +72,11 @@ def render_pipeline_status(placeholder):
         return
     bars = "".join(
         f'<div class="status-bar"><div class="status-dot {step_status(steps, key)}"></div>'
-        f'<span>{icon} {label}</span></div>'
-        for key, icon, label in PIPELINE_STEPS
+        f'<span>{label}</span></div>'
+        for key, label in PIPELINE_STEPS
     )
     placeholder.markdown(
-        f'<div><hr><span class="badge badge-green">Pipeline Status</span>{bars}</div>',
+        f'<div><div class="section-label">Progress</div>{bars}</div>',
         unsafe_allow_html=True,
     )
 
@@ -378,31 +97,68 @@ def safe_html(value: str) -> str:
     """Escape user and model text before placing it in custom HTML."""
     return escape(str(value)).replace("\n", "<br>")
 
+def meeting_details(meeting: dict) -> str:
+    """The date, language and source shown under a meeting title, as safe HTML."""
+    source = meeting["source"]
+    if source.startswith(("http://", "https://")):
+        link = f'<a href="{escape(source)}" target="_blank">{escape(source)}</a>'
+    else:
+        link = escape(os.path.basename(source))
+    return f"{meeting_date_language(meeting)} · {link}"
+
+def note_card(title: str, content: str):
+    st.markdown(
+        f'<div class="card"><div class="card-title">{title}</div>'
+        f'<div class="card-content rich-text">{markdown_to_html(content)}</div></div>',
+        unsafe_allow_html=True,
+    )
+
+def chat_log_html(history: list) -> str:
+    if not history:
+        return (
+            '<div class="chat-log"><div class="chat-empty">'
+            "Ask anything about this recording.</div></div>"
+        )
+    bubbles = "".join(
+        f'<div class="chat-bubble user-bubble">{safe_html(message["content"])}</div>'
+        if message["role"] == "user"
+        else f'<div class="chat-bubble bot-bubble rich-text">{markdown_to_html(message["content"])}</div>'
+        for message in history
+    )
+    return f'<div class="chat-log"><div class="chat-messages">{bubbles}</div></div>'
+
+def meeting_date_language(meeting: dict) -> str:
+    date = meeting["created_at"][:16].replace("T", " ")
+    language = LANGUAGES.get(meeting["language"].lower(), meeting["language"])
+    return escape(f"{date} · {language}")
+
+def open_meeting(meeting: dict):
+    """Show a saved meeting with its notes and chat."""
+    try:
+        with st.spinner("Preparing the saved transcript for questions…"):
+            rag_chain = build_rag_chain(meeting["transcript"], meeting.get("summary", ""))
+        st.session_state.result = {**meeting, "rag_chain": rag_chain}
+        st.session_state.chat_history = []
+        st.session_state.pipeline_steps = saved_meeting_steps(meeting)
+        st.rerun()
+    except Exception as e:
+        st.error(f"Could not open the meeting: {e}")
+
 # ─── Sidebar ────────────────────────────────────────────────────────────────────
 with st.sidebar:
-    st.markdown('<div class="hero-title" style="font-size:1.6rem">🎬 AI<br>Video</div>', unsafe_allow_html=True)
-    st.markdown('<div class="hero-sub">Meeting Intelligence</div>', unsafe_allow_html=True)
-    st.markdown("---")
-
-    st.markdown('<span class="badge badge-purple">Input</span>', unsafe_allow_html=True)
-    input_method = st.radio("Input Source", ["YouTube URL", "Upload File"], horizontal=True)
-
-    source = ""
-    if input_method == "YouTube URL":
-        source = st.text_input("YouTube URL", placeholder="https://youtube.com/watch?v=...")
+    st.markdown(
+        '<div><div class="brand">CLIP <span>CHECK</span></div>'
+        '<div class="brand-sub">Video Assistant</div></div>',
+        unsafe_allow_html=True,
+    )
+    st.toggle("Light mode", key="light_mode")
+    if st.session_state.light_mode:
+        st.query_params["theme"] = "light"
     else:
-        uploaded_file = st.file_uploader("Upload Audio / Video", type=["mp4", "mkv", "mp3", "wav", "m4a", "webm", "aac"])
-        if uploaded_file is not None:
-            import os
-            os.makedirs("downloads", exist_ok=True)
-            saved_path = os.path.join("downloads", os.path.basename(uploaded_file.name))
-            with open(saved_path, "wb") as f:
-                f.write(uploaded_file.getbuffer())
-            source = saved_path
+        st.query_params.pop("theme", None)
 
-    language = st.selectbox("Language", ["english", "hinglish"], index=0)
-
-    run_btn = st.button("⚡  Analyse", use_container_width=True)
+    # Filled after the pipeline, once it is known whether results are on screen.
+    new_analysis_slot = st.empty()
 
     # No step can still be running when a new script run starts, so an
     # interrupted analysis must not leave a light blinking.
@@ -412,17 +168,83 @@ with st.sidebar:
     status_placeholder = st.empty()
     render_pipeline_status(status_placeholder)
 
-# ─── Main Area ──────────────────────────────────────────────────────────────────
-st.markdown('<div class="hero-title">AI Video Assistant</div>', unsafe_allow_html=True)
-st.markdown('<div class="hero-sub">Transcribe · Summarise · Chat with your meetings</div>', unsafe_allow_html=True)
-st.markdown("---")
+# ─── Main page: shown until there are results ───────────────────────────────────
+run_btn = False
+source = ""
+language = "english"
+home = st.empty()
 
-# ── Run Pipeline ────────────────────────────────────────────────────────────────
+if not st.session_state.result:
+    with home.container():
+        st.markdown(
+            '<div class="hero">'
+            '<div class="hero-title">Clip Check <span>- Video Assistant</span></div>'
+            '<div class="hero-sub">Add a link or a file to get a transcript, a summary '
+            'and answers about what was said.</div></div>',
+            unsafe_allow_html=True,
+        )
+
+        _, centre, _ = st.columns([1, 4, 1])
+        with centre:
+            with st.container(key="console"):
+                input_method = st.radio("Source", ["YouTube URL", "Upload file"], horizontal=True)
+
+                if input_method == "YouTube URL":
+                    source = st.text_input("YouTube URL", placeholder="https://youtube.com/watch?v=...")
+                else:
+                    uploaded_file = st.file_uploader("Audio or video file", type=["mp4", "mkv", "mp3", "wav", "m4a", "webm", "aac"])
+                    if uploaded_file is not None:
+                        os.makedirs("downloads", exist_ok=True)
+                        saved_path = os.path.join("downloads", os.path.basename(uploaded_file.name))
+                        with open(saved_path, "wb") as f:
+                            f.write(uploaded_file.getbuffer())
+                        source = saved_path
+
+                language_column, button_column = st.columns([3, 2], vertical_alignment="bottom")
+                with language_column:
+                    language = st.selectbox(
+                        "Video language",
+                        list(LANGUAGES),
+                        format_func=LANGUAGES.get,
+                        help="The language spoken in the video. It is used to create the transcript.",
+                    )
+                with button_column:
+                    run_btn = st.button("Analyse video", type="primary", use_container_width=True)
+                input_error = st.empty()
+
+            recent = list_meetings()[:3]
+            if recent:
+                st.markdown('<div class="group-title">Recent meetings</div>', unsafe_allow_html=True)
+                for column, meeting in zip(st.columns(3), recent):
+                    with column, st.container(key=f"card_{meeting['id']}"):
+                        st.markdown(
+                            f'<div><div class="recent-title">{markdown_to_inline_html(meeting["title"])}</div>'
+                            f'<div class="recent-meta">{meeting_date_language(meeting)}</div></div>',
+                            unsafe_allow_html=True,
+                        )
+                        if st.button("Open", key=f"open_{meeting['id']}", use_container_width=True):
+                            open_meeting(meeting)
+
+            st.markdown(
+                '<div class="features">'
+                '<div class="feature"><div class="feature-name">Transcribe</div>'
+                '<div class="feature-text">English, or mixed Hindi and English.</div></div>'
+                '<div class="feature"><div class="feature-name">Summarise</div>'
+                '<div class="feature-text">Summary, action items, decisions and open questions.</div></div>'
+                '<div class="feature"><div class="feature-name">Ask</div>'
+                '<div class="feature-text">Chat now, or reopen a saved meeting later.</div></div>'
+                '</div>',
+                unsafe_allow_html=True,
+            )
+
+# ─── Run Pipeline ───────────────────────────────────────────────────────────────
 if run_btn:
     if not source.strip():
-        st.error("Please provide a valid YouTube URL or upload a file.")
+        input_error.error("Add a YouTube link or upload a file first.")
     else:
-        st.session_state.pipeline_done = False
+        home.empty()
+        toggle_lock = st.empty()
+        toggle_lock.markdown(LOCK_THEME_TOGGLE, unsafe_allow_html=True)
         st.session_state.result = None
         st.session_state.chat_history = []
         st.session_state.pipeline_steps = {}
@@ -460,7 +282,7 @@ if run_btn:
 
         meeting = None
         try:
-            progress_placeholder.info("⚙️ Analysis is running. Progress will update here.")
+            progress_placeholder.info("Analysis is running. Progress will update here.")
 
             update_step("audio", "active")
             update_step("audio", "active", "Preparing audio from the selected video or file…")
@@ -505,28 +327,37 @@ if run_btn:
             update_step("rag", "done")
 
             st.session_state.result = {**meeting, "rag_chain": rag_chain}
-            st.session_state.pipeline_done = True
-            progress_bar.progress(1.0, text="Analysis complete")
+            progress_bar.empty()
             progress_detail.empty()
-            progress_placeholder.success("✅ Analysis complete!")
+            progress_placeholder.success("Analysis complete.")
 
         except Exception as e:
-            for k in ["audio","transcript","title","summary","extract","rag"]:
+            for k, _ in PIPELINE_STEPS:
                 if st.session_state.pipeline_steps.get(k) == "active":
                     st.session_state.pipeline_steps[k] = "pending"
             render_pipeline_status(status_placeholder)
             progress_bar.empty()
             progress_detail.empty()
-            progress_placeholder.error(f"❌ Error: {e}")
+            progress_placeholder.error(f"Error: {e}")
             if meeting:
                 save_meeting(meeting)
                 st.info("The transcript was saved. Open it under Saved meetings in the sidebar to ask questions.")
+            # Any click reruns the page, which shows the main page again.
+            st.button("Back to start")
 
-# ── Saved Meetings ──────────────────────────────────────────────────────────────
+        toggle_lock.empty()
+
+# ─── Saved Meetings ─────────────────────────────────────────────────────────────
 # Rendered after the pipeline so a meeting analysed just now is already listed.
+if st.session_state.result:
+    if new_analysis_slot.button("New analysis", type="primary", use_container_width=True):
+        st.session_state.result = None
+        st.session_state.chat_history = []
+        st.session_state.pipeline_steps = {}
+        st.rerun()
+
 with st.sidebar:
-    st.markdown("---")
-    st.markdown('<span class="badge badge-cyan">Saved meetings</span>', unsafe_allow_html=True)
+    st.markdown('<div class="section-label">Saved meetings</div>', unsafe_allow_html=True)
     saved = {m["id"]: m for m in list_meetings()}
     if saved:
         selected_id = st.selectbox(
@@ -535,136 +366,53 @@ with st.sidebar:
             format_func=lambda meeting_id: markdown_to_plain_text(meeting_label(saved[meeting_id])),
             label_visibility="collapsed",
         )
-        if st.button("📂  Open", use_container_width=True):
-            try:
-                with st.spinner("Preparing the saved transcript for questions…"):
-                    chosen = saved[selected_id]
-                    rag_chain = build_rag_chain(chosen["transcript"], chosen.get("summary", ""))
-                st.session_state.result = {**chosen, "rag_chain": rag_chain}
-                st.session_state.chat_history = []
-                st.session_state.pipeline_steps = saved_meeting_steps(chosen)
-                st.session_state.pipeline_done = True
-                st.rerun()
-            except Exception as e:
-                st.error(f"❌ Could not open the meeting: {e}")
+        if st.button("Open", use_container_width=True):
+            open_meeting(saved[selected_id])
     else:
         st.caption("Analysed meetings will appear here.")
 
-# ── Results ──────────────────────────────────────────────────────────────────────
+# ─── Results: notes on the left, chat on the right ──────────────────────────────
 if st.session_state.result:
     r = st.session_state.result
 
-    # Title banner
-    st.markdown(f"""
-    <div class="card">
-        <div class="card-title">📌 Session Title</div>
-        <div style="font-family:'Syne',sans-serif;font-size:1.4rem;font-weight:700;color:var(--text)">
-            {markdown_to_inline_html(r['title'])}
-        </div>
-    </div>""", unsafe_allow_html=True)
+    st.markdown(
+        f'<div><div class="page-title">{markdown_to_inline_html(r["title"])}</div>'
+        f'<div class="page-meta">{meeting_details(r)}</div></div>',
+        unsafe_allow_html=True,
+    )
 
-    # Top row: summary + transcript
-    col1, col2 = st.columns([3, 2], gap="medium")
+    notes_column, chat_column = st.columns([3, 2], gap="medium")
 
-    with col1:
-        st.markdown(f"""
-        <div class="card">
-            <div class="card-title">📋 Summary</div>
-            <div class="card-content rich-text">{markdown_to_html(r['summary'])}</div>
-        </div>""", unsafe_allow_html=True)
-
-    with col2:
-        with st.expander("📝 Full Transcript", expanded=False):
+    with notes_column:
+        note_card("Summary", r["summary"])
+        note_card("Action items", r["action_items"])
+        note_card("Key decisions", r["key_decisions"])
+        note_card("Open questions", r["open_questions"])
+        with st.expander("Full transcript", expanded=False):
             st.markdown(f'<div class="transcript-box">{safe_html(r["transcript"])}</div>', unsafe_allow_html=True)
 
-    # Second row: action items | decisions | questions
-    c1, c2, c3 = st.columns(3, gap="medium")
+    with chat_column, st.container(key="chat_panel"):
+        st.markdown('<div class="panel-title">Ask about this video</div>', unsafe_allow_html=True)
+        st.markdown(chat_log_html(st.session_state.chat_history), unsafe_allow_html=True)
 
-    with c1:
-        st.markdown(f"""
-        <div class="card">
-            <div class="card-title">✅ Action Items</div>
-            <div class="card-content rich-text">{markdown_to_html(r['action_items'])}</div>
-        </div>""", unsafe_allow_html=True)
+        # The form lets Enter send the question, like the Send button.
+        with st.form("chat_form", clear_on_submit=True, border=False):
+            input_column, button_column = st.columns([4, 1], gap="small")
+            with input_column:
+                user_input = st.text_input("Your question", placeholder="Type a question", label_visibility="collapsed")
+            with button_column:
+                send_btn = st.form_submit_button("Send", type="primary", use_container_width=True)
 
-    with c2:
-        st.markdown(f"""
-        <div class="card">
-            <div class="card-title">🔑 Key Decisions</div>
-            <div class="card-content rich-text">{markdown_to_html(r['key_decisions'])}</div>
-        </div>""", unsafe_allow_html=True)
-
-    with c3:
-        st.markdown(f"""
-        <div class="card">
-            <div class="card-title">❓ Open Questions</div>
-            <div class="card-content rich-text">{markdown_to_html(r['open_questions'])}</div>
-        </div>""", unsafe_allow_html=True)
-
-    st.markdown("---")
-
-    # ── RAG Chat ──────────────────────────────────────────────────────────────
-    st.markdown('<div style="font-family:\'Syne\',sans-serif;font-size:1.2rem;font-weight:700;margin-bottom:1rem">💬 Chat with your Meeting</div>', unsafe_allow_html=True)
-
-    # Chat history display
-    if st.session_state.chat_history:
-        chat_html = '<div class="chat-container">'
-        for msg in st.session_state.chat_history:
-            if msg["role"] == "user":
-                chat_html += f"""
-                <div class="chat-msg" style="align-items:flex-end">
-                    <span class="chat-label user-label">You</span>
-                    <div class="chat-bubble user-bubble">{safe_html(msg['content'])}</div>
-                </div>"""
-            else:
-                chat_html += f"""
-                <div class="chat-msg" style="align-items:flex-start">
-                    <span class="chat-label bot-label">🤖 Assistant</span>
-                    <div class="chat-bubble bot-bubble rich-text">{markdown_to_html(msg['content'])}</div>
-                </div>"""
-        chat_html += '</div>'
-        st.markdown(chat_html, unsafe_allow_html=True)
-    else:
-        st.markdown("""
-        <div class="card" style="text-align:center;padding:2rem">
-            <div style="font-size:2rem;margin-bottom:0.5rem">💬</div>
-            <div style="color:var(--text-muted);font-size:0.85rem">Ask anything about your meeting transcript</div>
-        </div>""", unsafe_allow_html=True)
-
-    # Chat input. The form lets Enter send the question, like the Send button.
-    with st.form("chat_form", clear_on_submit=True, border=False):
-        chat_col1, chat_col2 = st.columns([5, 1], gap="small")
-        with chat_col1:
-            user_input = st.text_input("Your question", placeholder="What were the main decisions made?", label_visibility="collapsed")
-        with chat_col2:
-            send_btn = st.form_submit_button("Send →", use_container_width=True)
-
-    if send_btn and user_input.strip():
-        with st.spinner("Thinking…"):
-            answer = ask_question(r["rag_chain"], user_input.strip())
-        st.session_state.chat_history.append({"role": "user",      "content": user_input.strip()})
-        st.session_state.chat_history.append({"role": "assistant", "content": answer})
-        st.rerun()
-
-    if st.session_state.chat_history:
-        if st.button("🗑️ Clear Chat", type="secondary"):
-            st.session_state.chat_history = []
+        if send_btn and user_input.strip():
+            # The rerun below removes this lock.
+            st.markdown(LOCK_THEME_TOGGLE, unsafe_allow_html=True)
+            with st.spinner("Thinking…"):
+                answer = ask_question(r["rag_chain"], user_input.strip())
+            st.session_state.chat_history.append({"role": "user",      "content": user_input.strip()})
+            st.session_state.chat_history.append({"role": "assistant", "content": answer})
             st.rerun()
 
-else:
-    # Empty state
-    st.markdown("""
-    <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:5rem 2rem;text-align:center">
-        <div style="font-size:4rem;margin-bottom:1rem">🎬</div>
-        <div style="font-family:'Syne',sans-serif;font-size:1.5rem;font-weight:700;color:var(--text);margin-bottom:0.5rem">
-            Ready to Analyse
-        </div>
-        <div style="color:var(--text-muted);font-size:0.85rem;max-width:380px;line-height:1.7">
-            Paste a YouTube URL or local file path in the sidebar, choose your language, and hit <strong>Analyse</strong> to get started.
-        </div>
-        <div style="margin-top:2rem;display:flex;gap:1rem;flex-wrap:wrap;justify-content:center">
-            <span class="badge badge-purple">Transcription</span>
-            <span class="badge badge-cyan">Summarisation</span>
-            <span class="badge badge-green">RAG Chat</span>
-        </div>
-    </div>""", unsafe_allow_html=True)
+        if st.session_state.chat_history:
+            if st.button("Clear chat"):
+                st.session_state.chat_history = []
+                st.rerun()

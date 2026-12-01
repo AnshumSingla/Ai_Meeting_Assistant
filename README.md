@@ -40,6 +40,9 @@ Each transcript is saved as a JSON file in the `meetings/` folder as soon as tra
 
 ```text
 app.py                  Streamlit user interface
+assets/style.css        Web app layout and custom styles
+assets/light.css        Colours used when Light mode is switched on
+.streamlit/config.toml  Dark theme (restart Streamlit after changes)
 main.py                 Terminal entry point
 core/transcriber.py     Whisper and Sarvam transcription
 core/summarizer.py      Title and summary generation

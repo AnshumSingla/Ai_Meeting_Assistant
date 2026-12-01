@@ -1,0 +1,112 @@
+/* Light mode: loaded after style.css when the sidebar toggle is on. */
+
+:root {
+    color-scheme: light;
+    --bg: #f5f9fd;
+    --grid: rgba(0, 102, 170, 0.06);
+    --horizon: rgba(0, 150, 230, 0.16);
+    --surface: rgba(255, 255, 255, 0.94);
+    --surface-2: #edf4fa;
+    --border: #c9dcec;
+    --text: #0b1d2c;
+    --muted: #4a6478;
+    --neon: #006fb8;
+    --neon-border: rgba(0, 111, 184, 0.45);
+    --neon-soft: rgba(0, 111, 184, 0.10);
+    --neon-glow: rgba(0, 111, 184, 0.22);
+    --on-neon: #ffffff;
+    --success: #0a9456;
+    --dot-off: #c3d3e0;
+}
+
+/* Streamlit's own widgets take their colours from the dark theme in config.toml,
+   so each one used by the app is recoloured here. */
+
+/* ── Text ── */
+[data-testid="stApp"],
+[data-testid="stApp"] [data-testid="stMarkdownContainer"],
+[data-testid="stApp"] [data-testid="stWidgetLabel"],
+[data-testid="stApp"] [data-testid="stRadioOption"],
+[data-testid="stApp"] [data-testid="stSpinner"] * { color: var(--text); }
+
+[data-testid="stApp"] [data-testid="stCaptionContainer"],
+[data-testid="stApp"] [data-testid="stCaptionContainer"] [data-testid="stMarkdownContainer"] { color: var(--muted); }
+
+[data-testid="stHeader"] button,
+[data-testid="stHeader"] button *,
+[data-testid="stSidebar"] [data-testid="stSidebarHeader"] button *,
+[data-testid="stTooltipIcon"] button * { color: var(--muted); }
+
+[data-testid="stApp"] [data-testid="stSidebar"] { background: #ffffff; }
+
+/* ── Inputs, dropdown and radio buttons ── */
+[data-testid="stApp"] [data-testid="stTextInputRootElement"],
+[data-testid="stApp"] [data-testid="stSelectbox"] [role="group"] {
+    background: #ffffff;
+    border-color: var(--border);
+}
+
+[data-testid="stApp"] [data-testid="stTextInputRootElement"] input,
+[data-testid="stApp"] [data-testid="stSelectbox"] [role="group"] * {
+    color: var(--text);
+    caret-color: var(--text);
+}
+
+[data-testid="stApp"] input::placeholder { color: #66808f; }
+
+[data-testid="stApp"] [data-testid="stRadioOption"]:not(:has(input:checked)) > div > div:first-child {
+    background: #ffffff;
+    border-color: #8ca6ba;
+}
+
+/* ── Expander, file uploader and secondary buttons ── */
+[data-testid="stApp"] [data-testid="stExpander"] details,
+[data-testid="stApp"] [data-testid="stExpander"] summary {
+    background: #ffffff;
+    border-color: var(--border);
+    color: var(--text);
+}
+
+[data-testid="stApp"] [data-testid="stFileUploaderDropzone"] { background: #ffffff; border-color: var(--border); }
+[data-testid="stApp"] [data-testid="stFileUploader"] * { color: var(--text); }
+
+[data-testid="stApp"] [data-testid="stBaseButton-secondary"] { background: #ffffff; color: var(--text); }
+
+[data-testid="stApp"] [data-testid="stRadioOption"]:has(input:checked) > div > div:first-child {
+    background: var(--neon);
+    border-color: var(--neon);
+}
+
+[data-testid="stApp"] [data-testid="stCheckbox"] label:has(input:checked) > div:not([data-testid]) { background: var(--neon); }
+
+[data-testid="stApp"] [data-testid="stTooltipIcon"] button svg { stroke: var(--muted) !important; }
+
+/* The dropdown list is drawn outside the app container. */
+[data-testid="stSelectboxVirtualDropdown"] {
+    background: #ffffff;
+    border: 1px solid var(--border);
+    box-shadow: 0 8px 24px rgba(11, 29, 44, 0.14);
+}
+[data-testid="stSelectboxVirtualDropdown"] [role="option"],
+[data-testid="stSelectboxVirtualDropdown"] [role="option"] * { color: var(--text); }
+[data-testid="stSelectboxVirtualDropdown"] [role="option"][data-focused="true"] *,
+[data-testid="stSelectboxVirtualDropdown"] [role="option"][aria-selected="true"] * { background: var(--surface-2); }
+
+/* The app menu and help tooltips are also drawn outside the app container. */
+[data-testid="stMainMenuPopover"],
+div:has(> [data-testid="stTooltipContent"]),
+[data-testid="stTooltipContent"] {
+    background: #ffffff;
+    color: var(--text);
+}
+[data-testid="stMainMenuPopover"] { border: 1px solid var(--border); box-shadow: 0 8px 24px rgba(11, 29, 44, 0.14); }
+[data-testid="stMainMenuPopover"] *,
+[data-testid="stTooltipContent"] * { color: var(--text); }
+
+/* ── Messages and progress ── */
+[data-testid="stApp"] [data-testid="stAlertContainer"]:has([data-testid="stAlertContentSuccess"]) { background: #e2f5eb; }
+[data-testid="stApp"] [data-testid="stAlertContainer"]:has([data-testid="stAlertContentError"])   { background: #fdeaea; }
+[data-testid="stApp"] [data-testid="stAlertContainer"]:has([data-testid="stAlertContentInfo"])    { background: #e4f0fa; }
+[data-testid="stApp"] [data-testid="stAlertContainer"] [data-testid="stMarkdownContainer"] { color: var(--text); }
+[data-testid="stApp"] [data-testid="stProgressBarTrack"] { background: #d5e4f0; }
+[data-testid="stApp"] [data-testid="stProgressBarTrack"] > div { background: var(--neon); }

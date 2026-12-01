@@ -1,0 +1,15 @@
+# Black and neon blue theme. Restart Streamlit after changing this file.
+[theme]
+base = "dark"
+primaryColor = "#00c8ff"
+backgroundColor = "#000000"
+secondaryBackgroundColor = "#08121c"
+textColor = "#e8f6ff"
+borderColor = "#143550"
+font = "sans-serif"
+baseRadius = "0.6rem"
+showWidgetBorder = true
+
+[theme.sidebar]
+backgroundColor = "#03070c"
+secondaryBackgroundColor = "#0a1622"
